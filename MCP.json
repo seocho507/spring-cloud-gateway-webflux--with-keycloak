@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "context7-mcp": {
+      "command": "cmd",
+      "args": [
+        "/c",
+        "npx",
+        "-y",
+        "@smithery/cli@latest",
+        "run",
+        "@upstash/context7-mcp",
+        "--key",
+        "89d6ce88-e378-4da3-ae74-397c363fdd03"
+      ]
+    }
+  }
+}

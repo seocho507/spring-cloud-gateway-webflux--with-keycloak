@@ -1,0 +1,176 @@
+# IDE - IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+.idea_modules/
+
+# IDE - VS Code
+.vscode/
+*.code-workspace
+.history/
+
+# IDE - Eclipse
+.metadata/
+.settings/
+.classpath
+.project
+bin/
+tmp/
+
+# Build directories
+build/
+target/
+dist/
+*.jar
+*.war
+*.ear
+
+# Gradle
+.gradle/
+gradle-app.setting
+!gradle-wrapper.jar
+.gradletasknamecache
+
+# Maven
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+
+# Spring Boot
+*.log
+logs/
+spring.log
+spring.log.*
+
+# Environment files
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# Secrets and credentials
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
+secrets/
+credentials/
+
+# OAuth2 Credentials
+google-credentials.json
+client_secret*.json
+*-secret.json
+
+# Docker
+docker-compose.override.yml
+.dockerignore.local
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+data/
+postgres-data/
+mysql-data/
+keycloak-data/
+redis-data/
+
+# OS Files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.~*
+
+# Node.js (if any frontend)
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Python (if any scripts)
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+ENV/
+
+# Backup files
+*.bak
+*.backup
+*.old
+
+# Test coverage
+coverage/
+*.lcov
+.nyc_output/
+
+# Archives
+*.zip
+*.tar.gz
+*.rar
+*.7z
+
+# Local configuration
+local.properties
+config.local.yml
+application-local-private.yml
+
+# Generated files
+generated/
+gen/
+
+# Documentation build
+docs/_build/
+docs/.doctrees/
+
+# Monitoring data
+prometheus-data/
+grafana-data/
+
+# Cache
+.cache/
+*.cache
+
+# Local files
+*.local
+*-local.*
+*_local.*
+*.local.*
+local.*
+
+# Custom
+TODO.md.local
+NOTES.md.local
+scratch/
+
+# Local development files
+docker-compose-local.override.yml
+application-local-private.yml
+config-local.yml
+settings-local.json
+*.log.local

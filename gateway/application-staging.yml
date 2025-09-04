@@ -1,0 +1,90 @@
+# Staging Environment Configuration
+spring:
+  profiles:
+    active: staging
+  application:
+    name: msa-gateway-staging
+    
+  # Redis Configuration for Staging
+  data:
+    redis:
+      host: ${REDIS_HOST:redis-staging}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 4
+          min-idle: 1
+          
+  # Security Configuration
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+            redirect-uri: ${GATEWAY_BASE_URL}/login/oauth2/code/google
+            scope: openid,profile,email
+          keycloak:
+            client-id: ${KEYCLOAK_CLIENT_ID:gateway-client}
+            client-secret: ${KEYCLOAK_CLIENT_SECRET}
+            redirect-uri: ${GATEWAY_BASE_URL}/login/oauth2/code/keycloak
+            scope: openid
+        provider:
+          keycloak:
+            issuer-uri: ${KEYCLOAK_ISSUER_URI:http://keycloak-staging:8080/realms/msa-realm}
+            
+# Gateway Configuration
+server:
+  port: 8080
+  
+# Management and Monitoring  
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,gateway
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+      environment: staging
+      
+# Logging Configuration
+logging:
+  level:
+    root: INFO
+    com.seocho507: DEBUG
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.security: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{requestId}] %logger{36} - %msg%n"
+
+# Circuit Breaker
+resilience4j:
+  circuitbreaker:
+    instances:
+      default:
+        slidingWindowSize: 10
+        failureRateThreshold: 60
+        waitDurationInOpenState: 30s
+        permittedNumberOfCallsInHalfOpenState: 5
+        
+# CORS Configuration
+cors:
+  allowed-origins: 
+    - https://staging.yourdomain.com
+    - https://staging-app.yourdomain.com
+  allowed-methods: GET,POST,PUT,DELETE,OPTIONS
+  allowed-headers: "*"
+  allow-credentials: true

@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<configuration>
+    <!-- 로컬 개발 환경용 설정 -->
+    <springProfile name="!docker">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>
+                    %d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n
+                </pattern>
+            </encoder>
+        </appender>
+
+        <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+            <file>logs/gateway.log</file>
+            <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
+                <fileNamePattern>logs/gateway-%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+                <timeBasedFileNamingAndTriggeringPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedFNATP">
+                    <maxFileSize>100MB</maxFileSize>
+                </timeBasedFileNamingAndTriggeringPolicy>
+                <maxHistory>30</maxHistory>
+                <totalSizeCap>3GB</totalSizeCap>
+            </rollingPolicy>
+            <encoder>
+                <pattern>
+                    %d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n
+                </pattern>
+            </encoder>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+            <appender-ref ref="FILE"/>
+        </root>
+    </springProfile>
+
+    <!-- Docker 환경용 간단한 구조화 로깅 -->
+    <springProfile name="docker">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder>
+                <pattern>
+                    %d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n
+                </pattern>
+            </encoder>
+        </appender>
+
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+    </springProfile>
+
+    <!-- Request Tracing 전용 로거 -->
+    <logger name="com.seocho507.gateway.filter.RequestTracingFilter" level="${LOG_LEVEL_REQUEST_TRACING:-INFO}" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+
+    <!-- Session 관련 로거 -->
+    <logger name="com.seocho507.gateway.service.UserSessionService" level="${LOG_LEVEL_SESSION:-INFO}" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+    
+    <!-- 로깅 유틸리티 -->
+    <logger name="com.seocho507.gateway.util.ReactiveLoggingUtil" level="${LOG_LEVEL_UTIL:-INFO}" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+    
+    <!-- 개발 환경: 상세 로깅 -->
+    <springProfile name="dev">
+        <logger name="com.seocho507.gateway" level="DEBUG"/>
+    </springProfile>
+    
+    <!-- 프로덕션 환경: 최적화된 로깅 -->
+    <springProfile name="prod">
+        <logger name="com.seocho507.gateway" level="WARN"/>
+        <logger name="com.seocho507.gateway.filter.RequestTracingFilter" level="ERROR"/>
+        <logger name="com.seocho507.gateway.service.UserSessionService" level="ERROR"/>
+    </springProfile>
+</configuration>

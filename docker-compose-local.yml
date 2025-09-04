@@ -1,0 +1,221 @@
+services:
+  # Keycloak - Identity and Access Management (먼저 시작)
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: msa-keycloak-db-local
+    env_file:
+      - .env
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-keycloak}
+      POSTGRES_USER: ${POSTGRES_USER:-keycloak}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - keycloak-postgres-data-local:/var/lib/postgresql/data
+    networks:
+      - msa-network-local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: msa-keycloak-local
+    env_file:
+      - .env
+    ports:
+      - "8090:8080"
+    environment:
+      # Admin credentials
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin123
+      # Database configuration
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/${POSTGRES_DB:-keycloak}
+      KC_DB_USERNAME: ${POSTGRES_USER:-keycloak}
+      KC_DB_PASSWORD: ${POSTGRES_PASSWORD}
+      # Hostname configuration for local
+      KC_HOSTNAME_URL: http://localhost:8090
+      KC_HOSTNAME_ADMIN_URL: http://localhost:8090
+      KC_HOSTNAME_STRICT: "false"
+      KC_HOSTNAME_STRICT_HTTPS: "false"
+      # HTTP configuration
+      KC_HTTP_ENABLED: "true"
+      KC_HTTP_PORT: 8080
+      # Health and features
+      KC_HEALTH_ENABLED: "true"
+      KC_METRICS_ENABLED: "true"
+    command:
+      - start-dev
+    volumes:
+      - keycloak-data-local:/opt/keycloak/data
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    networks:
+      - msa-network-local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 8080 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # Redis - for Gateway rate limiting and session management
+  redis:
+    image: redis:7-alpine
+    container_name: msa-redis-local
+    env_file:
+      - .env
+    ports:
+      - "6379:6379"
+    command: |
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD}
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data-local:/data
+    networks:
+      - msa-network-local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "auth", "${REDIS_PASSWORD}", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Gateway Service (개발 중인 서비스)
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    image: msa-gateway:local
+    container_name: msa-gateway-local
+    env_file:
+      - .env
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      # Application Base URL for OAuth2 redirects
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost}
+      # Keycloak OAuth2 Configuration
+      KEYCLOAK_ISSUER_URI: http://keycloak:8080/realms/msa-realm
+      KEYCLOAK_CLIENT_ID: gateway-client
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      # Optional: Direct Google OAuth2 (if you want both)
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET}
+      # Redis Configuration
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      # Management endpoints
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: "*"
+      # Logging
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_CLOUD_GATEWAY: DEBUG
+      LOGGING_LEVEL_IO_GITHUB_RESILIENCE4J: DEBUG
+    depends_on:
+      keycloak:
+        condition: service_started
+      redis:
+        condition: service_healthy
+    networks:
+      - msa-network-local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Nginx - Reverse Proxy (선택사항)
+  nginx:
+    image: nginx:alpine
+    container_name: msa-nginx-local
+    env_file:
+      - .env
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx-local.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      gateway:
+        condition: service_healthy
+      keycloak:
+        condition: service_started
+    networks:
+      - msa-network-local
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Prometheus - 모니터링 (선택사항)
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: msa-prometheus-local
+    ports:
+      - "9090:9090"
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/etc/prometheus/console_libraries'
+      - '--web.console.templates=/etc/prometheus/consoles'
+      - '--web.enable-lifecycle'
+    volumes:
+      - ./prometheus/prometheus-local.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data-local:/prometheus
+    networks:
+      - msa-network-local
+    restart: unless-stopped
+    depends_on:
+      - gateway
+
+  # Grafana - 대시보드 (선택사항)
+  grafana:
+    image: grafana/grafana:latest
+    container_name: msa-grafana-local
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin123
+    volumes:
+      - grafana-data-local:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning
+    networks:
+      - msa-network-local
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+
+networks:
+  msa-network-local:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16
+
+volumes:
+  keycloak-data-local:
+    driver: local
+  keycloak-postgres-data-local:
+    driver: local
+  redis-data-local:
+    driver: local
+  prometheus-data-local:
+    driver: local
+  grafana-data-local:
+    driver: local

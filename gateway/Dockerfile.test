@@ -1,0 +1,16 @@
+FROM gradle:8-jdk17-alpine AS test
+
+WORKDIR /app
+
+# Copy Gradle files
+COPY build.gradle.kts settings.gradle.kts ./
+COPY gradle ./gradle
+
+# Download dependencies
+RUN gradle dependencies --no-daemon
+
+# Copy source code
+COPY src ./src
+
+# Run tests
+CMD ["gradle", "test", "--no-daemon", "--info"]

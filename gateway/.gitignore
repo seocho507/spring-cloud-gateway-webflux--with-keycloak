@@ -1,0 +1,90 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/**/build/
+!**/src/test/**/build/
+gradle-app.setting
+.gradletasknamecache
+
+# IDE - IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+!**/src/main/**/out/
+!**/src/test/**/out/
+.idea_modules/
+
+# IDE - Eclipse/STS
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+bin/
+!**/src/main/**/bin/
+!**/src/test/**/bin/
+.metadata/
+tmp/
+
+# IDE - NetBeans
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# IDE - VS Code
+.vscode/
+*.code-workspace
+
+# Spring Boot
+*.log
+logs/
+spring.log
+spring.log.*
+application-local-private.yml
+application-private.yml
+
+# Build artifacts
+*.jar
+*.war
+*.ear
+*.class
+target/
+
+# OS Files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Environment files
+.env
+.env.local
+*.env
+!.env.example
+
+# OAuth2 Credentials
+google-credentials.json
+client_secret*.json
+*-secret.json
+
+# Test Coverage
+coverage/
+*.lcov
+test-results/
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*~
+.~*
+
+# Documentation
+HELP.md
+TODO.local.md

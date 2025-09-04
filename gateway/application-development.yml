@@ -1,0 +1,91 @@
+# Development Environment Configuration
+spring:
+  profiles:
+    active: development
+  application:
+    name: msa-gateway-dev
+    
+  # Redis Configuration for Development
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:dev-password}
+      timeout: 2000ms
+      
+  # Security Configuration
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:dev-google-client}
+            client-secret: ${GOOGLE_CLIENT_SECRET:dev-google-secret}
+            redirect-uri: http://localhost:8080/login/oauth2/code/google
+            scope: openid,profile,email
+          keycloak:
+            client-id: ${KEYCLOAK_CLIENT_ID:gateway-client-dev}
+            client-secret: ${KEYCLOAK_CLIENT_SECRET:dev-keycloak-secret}
+            redirect-uri: http://localhost:8080/login/oauth2/code/keycloak
+            scope: openid
+        provider:
+          keycloak:
+            issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8090/realms/msa-realm}
+            
+# Gateway Configuration
+server:
+  port: 8080
+  
+# Management and Monitoring (더 많은 정보 노출)
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+      probes:
+        enabled: true
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+    tags:
+      application: ${spring.application.name}
+      environment: development
+      
+# Logging Configuration (더 상세한 로깅)
+logging:
+  level:
+    root: DEBUG
+    com.seocho507: TRACE
+    org.springframework.cloud.gateway: TRACE
+    org.springframework.security: TRACE
+    org.springframework.web: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{requestId}] %logger{36} - %msg%n"
+
+# Circuit Breaker (더 관대한 설정)
+resilience4j:
+  circuitbreaker:
+    instances:
+      default:
+        slidingWindowSize: 5
+        failureRateThreshold: 80
+        waitDurationInOpenState: 10s
+        permittedNumberOfCallsInHalfOpenState: 3
+        
+# CORS Configuration (개발용 - 더 관대한 설정)
+cors:
+  allowed-origins: 
+    - http://localhost:3000
+    - http://localhost:3001
+    - http://localhost:8080
+    - http://127.0.0.1:3000
+  allowed-methods: "*"
+  allowed-headers: "*"
+  allow-credentials: true
+
+# Development specific settings
+debug: true

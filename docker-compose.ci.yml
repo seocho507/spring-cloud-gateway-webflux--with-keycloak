@@ -1,0 +1,143 @@
+# Docker Compose for CI/CD Testing
+version: '3.8'
+
+services:
+  # Gateway service for CI/CD testing
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile.ci
+      args:
+        BUILD_ENV: ${BUILD_ENV:-staging}
+        APP_VERSION: ${APP_VERSION:-ci-test}
+        BUILD_TIMESTAMP: ${BUILD_TIMESTAMP}
+        GIT_COMMIT: ${GIT_COMMIT:-unknown}
+        GIT_BRANCH: ${GIT_BRANCH:-unknown}
+    image: msa-gateway:${BUILD_ENV:-staging}
+    container_name: msa-gateway-ci
+    environment:
+      - SPRING_PROFILES_ACTIVE=${BUILD_ENV:-staging}
+      - KEYCLOAK_ISSUER_URI=http://keycloak:8080/realms/msa-realm
+      - KEYCLOAK_CLIENT_ID=gateway-client
+      - KEYCLOAK_CLIENT_SECRET=${KEYCLOAK_CLIENT_SECRET:-test-secret}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-test-client}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-test-secret}
+      - SPRING_DATA_REDIS_HOST=redis
+      - SPRING_DATA_REDIS_PORT=6379
+      - REDIS_PASSWORD=${REDIS_PASSWORD:-test-redis-password}
+      - APP_BASE_URL=${APP_BASE_URL:-http://localhost}
+      - GATEWAY_BASE_URL=${GATEWAY_BASE_URL:-http://localhost:8080}
+    ports:
+      - "8080:8080"
+      - "8081:8081"  # Management port
+    depends_on:
+      keycloak:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - msa-network-ci
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080/actuator/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Keycloak for testing
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    container_name: msa-keycloak-ci
+    command: start-dev --import-realm
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin123
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: keycloak123
+      KC_HOSTNAME_STRICT: false
+      KC_HOSTNAME_STRICT_HTTPS: false
+      KC_HTTP_ENABLED: true
+      KC_HEALTH_ENABLED: true
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+    ports:
+      - "8090:8080"
+    depends_on:
+      keycloak-db:
+        condition: service_healthy
+    networks:
+      - msa-network-ci
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && echo -e 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && cat <&3 | grep -q '200 OK'"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+  # PostgreSQL for Keycloak
+  keycloak-db:
+    image: postgres:16-alpine
+    container_name: msa-keycloak-db-ci
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: keycloak123
+    volumes:
+      - keycloak-postgres-data-ci:/var/lib/postgresql/data
+    networks:
+      - msa-network-ci
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U keycloak -d keycloak"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Redis for session storage
+  redis:
+    image: redis:7.2-alpine
+    container_name: msa-redis-ci
+    command: >
+      redis-server
+      --appendonly yes
+      --requirepass ${REDIS_PASSWORD:-test-redis-password}
+      --maxmemory 128mb
+      --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data-ci:/data
+    networks:
+      - msa-network-ci
+    healthcheck:
+      test: ["CMD", "redis-cli", "auth", "${REDIS_PASSWORD:-test-redis-password}", "ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Test database for integration tests
+  test-db:
+    image: postgres:16-alpine
+    container_name: msa-test-db-ci
+    environment:
+      POSTGRES_DB: testdb
+      POSTGRES_USER: testuser
+      POSTGRES_PASSWORD: testpass
+    ports:
+      - "5433:5432"
+    networks:
+      - msa-network-ci
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U testuser -d testdb"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+networks:
+  msa-network-ci:
+    driver: bridge
+
+volumes:
+  keycloak-postgres-data-ci:
+    driver: local
+  redis-data-ci:
+    driver: local

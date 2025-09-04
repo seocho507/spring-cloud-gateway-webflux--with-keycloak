@@ -1,0 +1,86 @@
+# ============================================================================
+# Spring Boot Gateway - Local Development Profile
+# Updated: 2025-09-01
+# ============================================================================
+spring:
+  config:
+    activate:
+      on-profile: local
+
+  # Local Development Security (Disable SSL verification)  
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            ssl:
+              use-insecure-trust-manager: true
+
+# Local Development Logging
+logging:
+  level:
+    root: ${LOGGING_LEVEL_ROOT:INFO}
+    org.springframework.cloud.gateway: ${LOGGING_LEVEL_GATEWAY:DEBUG}
+    org.springframework.security: ${LOGGING_LEVEL_SECURITY:DEBUG}
+    org.springframework.web.reactive: DEBUG
+    reactor.netty.http.client: INFO
+    io.micrometer: INFO
+    com.seocho507.gateway: DEBUG
+    # Logging optimization per component
+    com.seocho507.gateway.filter.RequestTracingFilter: ${LOG_LEVEL_REQUEST_TRACING:INFO}
+    com.seocho507.gateway.service.UserSessionService: ${LOG_LEVEL_SESSION:INFO}
+    com.seocho507.gateway.util.ReactiveLoggingUtil: ${LOG_LEVEL_UTIL:INFO}
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %highlight(%-5level) %cyan(%logger{36}) - %cyan([%X{traceId:-},%X{spanId:-}]) - %msg%n"
+
+# Local Development Management Endpoints
+management:
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+    prometheus:
+      access: unrestricted
+    metrics:
+      access: unrestricted
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+      cors:
+        allowed-origins: 
+          - "http://localhost:3000"
+          - "http://127.0.0.1:3000"
+          - "http://localhost"
+  tracing:
+    sampling:
+      probability: 1.0
+
+# Eureka Configuration (Disabled for local)
+eureka:
+  client:
+    enabled: false
+  instance:
+    hostname: localhost
+
+# Local Development Application Configuration
+app:
+  security:
+    jwt:
+      public-paths:
+        - "/**"           # Allow all paths for local development
+        - "/actuator/**"
+        - "/admin/**"
+    cors:
+      allowed-origins:
+        - "http://localhost:3000"
+        - "http://127.0.0.1:3000" 
+        - "http://localhost:8080"
+        - "http://localhost"
+      allowed-methods: [GET, POST, PUT, DELETE, OPTIONS, PATCH]
+      allowed-headers: "*"
+      allow-credentials: true
+      max-age: 3600
+  debug:
+    enabled: true
+    trace-requests: true

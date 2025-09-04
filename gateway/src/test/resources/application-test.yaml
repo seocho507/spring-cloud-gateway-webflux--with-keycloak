@@ -1,0 +1,90 @@
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  # Test JWT Configuration
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: test-google-client-id
+            client-secret: test-google-client-secret
+          keycloak:
+            client-id: test-keycloak-client-id
+            client-secret: test-keycloak-client-secret
+        provider:
+          keycloak:
+            issuer-uri: http://localhost:8090/realms/test-realm
+
+  # Test Redis Configuration (will be overridden by Testcontainers)
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: test-password
+      timeout: 1000ms
+      lettuce:
+        pool:
+          max-active: 4
+          max-idle: 4
+  
+  # Test session configuration
+  session:
+    store-type: redis
+    timeout: 10m
+
+# Test JWT Configuration
+jwt:
+  secret: test-secret-key-that-is-long-enough-for-hs256-algorithm-testing
+  expiration: 3600
+  issuer: test-api-gateway
+
+# Circuit Breaker Test Configuration
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 1s
+
+# Management endpoints for testing
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+
+# Logging for tests
+logging:
+  level:
+    root: WARN
+    com.seocho507.gateway: DEBUG
+    org.springframework.security: DEBUG
+    org.springframework.web.reactive: DEBUG
+
+# Server configuration for tests
+server:
+  port: 0  # Use random port for tests
+  shutdown: immediate
+
+# Disable Eureka for tests
+eureka:
+  client:
+    enabled: false
+    register-with-eureka: false
+    fetch-registry: false
+
+# Test-specific application properties
+app:
+  session:
+    timeout: 600  # 10 minutes for tests
+    cleanup-interval: 60  # 1 minute for tests
+  gateway:
+    base-url: http://localhost:8080

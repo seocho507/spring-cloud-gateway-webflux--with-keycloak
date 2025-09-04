@@ -1,0 +1,80 @@
+# Multi-stage Dockerfile for CI/CD with Environment Variables
+# Build stage
+FROM gradle:8-jdk17-alpine AS build
+WORKDIR /app
+
+# Build arguments for environment configuration
+ARG BUILD_ENV=production
+ARG APP_VERSION=latest
+ARG BUILD_TIMESTAMP
+ARG GIT_COMMIT
+ARG GIT_BRANCH
+
+# Copy gradle files
+COPY build.gradle.kts settings.gradle.kts ./
+COPY gradle ./gradle
+
+# Download dependencies
+RUN gradle dependencies --no-daemon
+
+# Copy source code
+COPY src ./src
+
+# Copy environment-specific configuration
+COPY application-${BUILD_ENV}.yml src/main/resources/ || echo "No env-specific config"
+
+# Build application with version info
+RUN gradle bootJar --no-daemon \
+    -Pversion=${APP_VERSION} \
+    -PbuildTimestamp="${BUILD_TIMESTAMP}" \
+    -PgitCommit="${GIT_COMMIT}" \
+    -PgitBranch="${GIT_BRANCH}"
+
+# Runtime stage
+FROM eclipse-temurin:17-jre-alpine
+WORKDIR /app
+
+# Runtime environment variables (can be overridden)
+ENV SPRING_PROFILES_ACTIVE=${BUILD_ENV:-production}
+ENV SERVER_PORT=8080
+ENV MANAGEMENT_SERVER_PORT=8081
+
+# Build info as labels
+LABEL version="${APP_VERSION}" \
+      build.timestamp="${BUILD_TIMESTAMP}" \
+      git.commit="${GIT_COMMIT}" \
+      git.branch="${GIT_BRANCH}" \
+      environment="${BUILD_ENV}"
+
+# Add non-root user
+RUN addgroup -g 1000 spring && \
+    adduser -D -u 1000 -G spring spring
+
+# Install curl for health checks
+RUN apk add --no-cache curl
+
+# Copy jar from build stage
+COPY --from=build /app/build/libs/*.jar app.jar
+
+# Change ownership
+RUN chown -R spring:spring /app
+
+# Switch to non-root user
+USER spring
+
+# Expose ports
+EXPOSE $SERVER_PORT $MANAGEMENT_SERVER_PORT
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD curl -f http://localhost:$SERVER_PORT/actuator/health || exit 1
+
+# JVM options for container environment
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=75.0 \
+    -XX:+UseG1GC \
+    -XX:+UseStringDeduplication \
+    -Djava.security.egd=file:/dev/./urandom \
+    -Dspring.profiles.active=$SPRING_PROFILES_ACTIVE"
+
+# Run application
+ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

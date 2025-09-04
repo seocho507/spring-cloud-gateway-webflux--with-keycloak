@@ -1,0 +1,224 @@
+# ============================================================================
+# Spring Boot Gateway - Main Configuration
+# Updated: 2025-09-01
+# ============================================================================
+spring:
+  application:
+    name: api-gateway
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  
+  main:
+    web-application-type: reactive
+    banner-mode: console
+  
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  
+  # Cloud Gateway Configuration
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # Global CORS Configuration
+          globalcors:
+            cors-configurations:
+              '[/**]':
+                allowedOriginPatterns: "*"
+                allowedMethods: [GET, POST, PUT, DELETE, OPTIONS, PATCH]
+                allowedHeaders: "*"
+                allowCredentials: true
+                maxAge: 3600
+          
+          # Default Security Headers
+          default-filters:
+            - name: SecureHeaders
+              args:
+                frame-options: DENY
+                content-type-options: nosniff
+                referrer-policy: strict-origin-when-cross-origin
+            - name: Retry
+              args:
+                retries: 3
+                statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE
+                methods: GET,POST
+          
+          # Route Configuration
+          routes:
+            - id: health-check
+              uri: no://op
+              predicates:
+                - Path=/health
+              filters:
+                - SetStatus=200
+                - SetResponseHeader=Content-Type, application/json
+            
+            - id: actuator-routes
+              uri: http://localhost:8080
+              predicates:
+                - Path=/actuator/**
+              filters:
+                - name: CircuitBreaker
+                  args:
+                    name: actuator
+                    fallbackUri: forward:/health
+          
+          # SSL Configuration for development
+          httpclient:
+            ssl:
+              use-insecure-trust-manager: true
+
+  # Redis Configuration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+  
+  # Session Management
+  session:
+    store-type: redis
+    timeout: ${SPRING_SESSION_TIMEOUT:30m}
+
+  # OAuth2 Security Configuration
+  security:
+    oauth2:
+      client:
+        provider:
+          keycloak:
+            issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8090/realms/msa-realm}
+            user-name-attribute: preferred_username
+        registration:
+          keycloak:
+            provider: keycloak
+            client-id: ${KEYCLOAK_CLIENT_ID:gateway-client}
+            client-secret: ${KEYCLOAK_CLIENT_SECRET:CHANGE_ME}
+            authorization-grant-type: authorization_code
+            redirect-uri: "${APP_BASE_URL:http://localhost}/login/oauth2/code/{registrationId}"
+            scope: [openid, profile, email]
+            client-name: Keycloak
+          google:
+            client-id: ${GOOGLE_CLIENT_ID:CHANGE_ME}
+            client-secret: ${GOOGLE_CLIENT_SECRET:CHANGE_ME}
+            scope: [openid, profile, email]
+            redirect-uri: "${APP_BASE_URL:http://localhost}/login/oauth2/code/{registrationId}"
+            client-name: Google
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8090/realms/msa-realm}
+          jwk-set-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8090/realms/msa-realm}/protocol/openid-connect/certs
+
+# Server Configuration
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  netty:
+    connection-timeout: 2s
+    idle-timeout: 15s
+
+# Resilience4J Configuration
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: ${RESILIENCE4J_CIRCUIT_BREAKER_SLIDING_WINDOW_SIZE:10}
+        minimum-number-of-calls: 5
+        failure-rate-threshold: ${RESILIENCE4J_CIRCUIT_BREAKER_FAILURE_RATE_THRESHOLD:50}
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        register-health-indicator: true
+        record-exceptions:
+          - java.io.IOException
+          - java.net.ConnectException
+          - java.util.concurrent.TimeoutException
+    instances:
+      actuator:
+        failure-rate-threshold: 70
+        sliding-window-size: 5
+  
+  retry:
+    configs:
+      default:
+        max-attempts: ${RESILIENCE4J_RETRY_MAX_ATTEMPTS:3}
+        wait-duration: ${RESILIENCE4J_RETRY_WAIT_DURATION:500ms}
+        retry-exceptions:
+          - java.io.IOException
+          - java.net.ConnectException
+  
+  ratelimiter:
+    configs:
+      default:
+        limit-for-period: ${RESILIENCE4J_RATE_LIMITER_LIMIT_FOR_PERIOD:50}
+        limit-refresh-period: ${RESILIENCE4J_RATE_LIMITER_LIMIT_REFRESH_PERIOD:1s}
+        timeout-duration: 1s
+
+# Management & Monitoring
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health,info,metrics,prometheus,gateway}
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: ${MANAGEMENT_ENDPOINT_HEALTH_SHOW_DETAILS:when-authorized}
+      probes:
+        enabled: ${MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED:true}
+      group:
+        readiness:
+          include: readinessState
+        liveness:
+          include: livenessState
+    prometheus:
+      access: unrestricted
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${spring.profiles.active}
+  prometheus:
+    metrics:
+      export:
+        enabled: ${MANAGEMENT_PROMETHEUS_METRICS_EXPORT_ENABLED:true}
+
+# JWT Configuration
+jwt:
+  secret: ${JWT_SECRET:your-256-bit-secret-key-for-jwt-signing-must-be-at-least-32-chars-long-for-hs256}
+  expiration: ${JWT_EXPIRATION:3600}
+  issuer: ${JWT_ISSUER:${spring.application.name}}
+
+# Application Configuration
+app:
+  session:
+    timeout: ${SESSION_TIMEOUT:3600}
+    cleanup-interval: ${SESSION_CLEANUP_INTERVAL:300}
+  gateway:
+    base-url: ${GATEWAY_BASE_URL:http://localhost:8080}
+  security:
+    jwt:
+      public-paths:
+        - /actuator/health
+        - /actuator/health/**
+        - /health
+        - /admin/**
+        - /login
+        - /oauth2/**
+        - /login/oauth2/**
+    cors:
+      allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://127.0.0.1:3000}
+      allowed-methods: [GET, POST, PUT, DELETE, OPTIONS, PATCH]
+      allowed-headers: "*"
+      allow-credentials: true
+      max-age: 3600
+
+# Logging Configuration
+logging:
+  level:
+    root: ${LOGGING_LEVEL_ROOT:INFO}
+    org.springframework.cloud.gateway: INFO
+    io.github.resilience4j: INFO
+    com.seocho507.gateway: DEBUG
